@@ -6,6 +6,8 @@ from contextlib import contextmanager
 from typing import Iterator
 
 from dotenv import load_dotenv
+import streamlit as st
+from streamlit.errors import StreamlitSecretNotFoundError
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import URL
 from sqlalchemy.exc import SQLAlchemyError
@@ -18,9 +20,20 @@ class DatabaseConnectionError(RuntimeError):
 
 def _required_setting(name: str) -> str:
     value = os.getenv(name)
-    if not value:
-        raise DatabaseConnectionError(f"Missing required database setting: {name}")
-    return value
+    if value:
+        return value
+
+    try:
+        value = st.secrets.get(name)
+    except StreamlitSecretNotFoundError:
+        value = None
+
+    if value:
+        return str(value)
+    raise DatabaseConnectionError(
+        f"Missing required database setting: {name}. "
+        "Set it as an environment variable or in Streamlit secrets."
+    )
 
 
 def _build_database_url() -> URL:
